@@ -26,10 +26,26 @@ jobs:
       - name: Build SareeDM.exe and SareeDM_Setup.exe
         shell: pwsh
         run: |
-          $root = if (Test-Path "SareeDM\desktop_app\app.py") { "SareeDM" } else { "." }
+          $ErrorActionPreference = "Stop"
+          $appFile = Get-ChildItem -Recurse -Filter "app.py" -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -eq "desktop_app" } | Select-Object -First 1
+          if (-not $appFile) {
+            $zip = Get-ChildItem -Recurse -Filter "*.zip" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($zip) {
+              Write-Host "Unzipping $($zip.FullName)..."
+              Expand-Archive -Path $zip.FullName -DestinationPath ".\extracted_src" -Force
+              $appFile = Get-ChildItem -Path ".\extracted_src" -Recurse -Filter "app.py" | Where-Object { $_.Directory.Name -eq "desktop_app" } | Select-Object -First 1
+            }
+          }
+          if (-not $appFile) {
+            Write-Host "ERROR: desktop_app/app.py not found! Files in repo:"
+            Get-ChildItem -Recurse -Depth 3 | Select-Object -ExpandProperty FullName
+            exit 1
+          }
+          $root = $appFile.Directory.Parent.FullName
+          Write-Host "Project root: $root"
           Set-Location $root
-          python -c "import os; from PIL import Image; os.makedirs('assets', exist_ok=True); img = Image.open('browser_extension/icons/icon128.png'); img.save('assets/app.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128)])"
-          pyinstaller --noconfirm --onefile --windowed --name SareeDM --icon=assets/app.ico --paths desktop_app --hidden-import=yt_dlp --collect-submodules=yt_dlp desktop_app/app.py
+          python -c "import os; from PIL import Image; os.makedirs('assets', exist_ok=True); p='browser_extension/icons/icon128.png'; img=Image.open(p) if os.path.exists(p) else Image.new('RGBA',(128,128),(37,99,235,255)); img.save('assets/app.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128)])"
+          pyinstaller --noconfirm --onefile --windowed --name SareeDM --icon=assets/app.ico --paths desktop_app --hidden-import=yt_dlp desktop_app/app.py
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y }
           & $iscc "installer\SareeDM_Installer.iss"

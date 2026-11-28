@@ -1,0 +1,44 @@
+name: Build Windows Installer (SareeDM_Setup.exe)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller yt-dlp pillow
+
+      - name: Build SareeDM.exe and SareeDM_Setup.exe
+        shell: pwsh
+        run: |
+          $root = if (Test-Path "SareeDM\desktop_app\app.py") { "SareeDM" } else { "." }
+          Set-Location $root
+          python -c "import os; from PIL import Image; os.makedirs('assets', exist_ok=True); img = Image.open('browser_extension/icons/icon128.png'); img.save('assets/app.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128)])"
+          pyinstaller --noconfirm --onefile --windowed --name SareeDM --icon=assets/app.ico --paths desktop_app --hidden-import=yt_dlp --collect-submodules=yt_dlp desktop_app/app.py
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y }
+          & $iscc "installer\SareeDM_Installer.iss"
+
+      - name: Upload SareeDM_Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: SareeDM_Setup_Windows
+          path: |
+            **/dist_installer/SareeDM_Setup.exe
+            **/dist/SareeDM.exe
+          retention-days: 30

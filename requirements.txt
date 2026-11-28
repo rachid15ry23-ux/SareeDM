@@ -1,0 +1,3 @@
+# Core multi-threaded download manager uses Python standard library only (no pip installs required).
+# Optional: install yt-dlp for YouTube, TikTok, Vimeo, Facebook, and HLS (.m3u8) downloads:
+yt-dlp>=2024.10.0
